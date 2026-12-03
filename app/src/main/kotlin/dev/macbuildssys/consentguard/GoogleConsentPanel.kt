@@ -237,9 +237,14 @@ internal class GoogleConsentPanel private constructor(
 
         private fun fromDialog(dialog: AccessibilityNodeInfo, readControls: Boolean): GoogleConsentPanel? {
             val children = dialog.children()
+            // Some Google forms group the two footer buttons under a final view.
+            val footer = children.lastOrNull()?.takeIf {
+                it.className?.toString() == "android.view.View" && !it.isScrollable && it.childCount in 2..4
+            }
+            val footerButtons = children + footer?.children().orEmpty()
             val labels = forms.firstOrNull { form ->
-                children.any { it.isClickable && it.hasAnyLabel(form.confirm) } &&
-                    children.any { it.isClickable && it.hasLabel(form.acceptAll) }
+                footerButtons.any { it.isClickable && it.hasAnyLabel(form.confirm) } &&
+                    footerButtons.any { it.isClickable && it.hasLabel(form.acceptAll) }
             } ?: return null
             val header = children.firstOrNull { node ->
                 node.childCount in 2..4 &&
@@ -258,7 +263,8 @@ internal class GoogleConsentPanel private constructor(
                 } ?: return null
             val kind = labels.panelKind(headerText, dialog.label())
                 ?: labels.panelKind(headerText, body.getChild(0)?.label().orEmpty()) ?: return null
-            val confirm = children.singleOrNull { it.hasAnyLabel(labels.confirm) && it.isClickable } ?: return null
+            val confirm = footerButtons.singleOrNull { it.hasAnyLabel(labels.confirm) && it.isClickable }
+                ?: return null
             val viewport = body.bounds()
             if (viewport.isEmpty) return null
 
